@@ -1,0 +1,6 @@
+<% if (!products.length) { %><p>No products found.</p><% } %>
+<ul><% for (const product of products) { %><li><a href="/products/<%= product.id %>"><%= product.name %></a> · $<%= (product.price_cents / 100).toFixed(2) %></li><% } %></ul>
+<p>Page <%= page %></p>
+<% for (const [label, target] of [['Previous', page > 1 ? page - 1 : null], ['Next', hasNext ? page + 1 : null]]) { %>
+<% if (target) { %><a href="?page=<%= target %>&amp;limit=<%= limit %><%= category ? '&category=' + category : '' %>"><%= label %></a><% } %>
+<% } %>

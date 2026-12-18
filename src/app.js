@@ -1,0 +1,47 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import { queries } from './db.js';
+import { catalog } from './catalog.js';
+import { found, HttpError, integer } from './input.js';
+
+export function createApp(db) {
+  const app = express();
+  app.set('views', fileURLToPath(new URL('../views/', import.meta.url)));
+  app.set('view engine', 'ejs');
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    const context = { count: 0 };
+    const writeHead = res.writeHead;
+    res.writeHead = function (...args) {
+      this.setHeader('X-DB-Query-Count', context.count);
+      return writeHead.apply(this, args);
+    };
+    queries.run(context, next);
+  });
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: true }));
+  const repo = catalog(db);
+  const json = req => /^\/api(?:\/|$)/.test(req.path);
+  const show = (req, res, view, title, data) => json(req) ? res.json(data) : res.render('layout', { body: path.basename(view), title, ...data });
+  const get = (url, handler) => app.get([url, url === '/' ? '/api' : `/api${url}`], handler);
+  get('/', async (req, res) => show(req, res, 'home', 'Sponge Store', { categories: await repo.categories() }));
+  get('/products', async (req, res) => {
+    const category = req.query.category === undefined ? null : integer(req.query.category, 'category');
+    const page = integer(req.query.page ?? 1, 'page');
+    const limit = integer(req.query.limit ?? 20, 'limit', 100);
+    show(req, res, 'products', 'Products', { ...await repo.products({ category, page, limit }), category });
+  });
+  get('/products/:id', async (req, res) => {
+    const product = found(await repo.product(integer(req.params.id, 'id')), 'Product');
+    show(req, res, 'product', product.name, { product });
+  });
+  app.use((_req, _res, next) => next(new HttpError(404, 'Page not found')));
+  app.use((err, req, res, _next) => {
+    const status = err.status ?? 500;
+    const message = status >= 500 ? 'Service unavailable' : err.message;
+    if (json(req) || req.path === '/healthz') return res.status(status).json({ error: message });
+    res.status(status).render('layout', { body: 'error', title: 'Error', message });
+  });
+  return app;
+}
