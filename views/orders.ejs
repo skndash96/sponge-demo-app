@@ -1,0 +1,7 @@
+<form action="/orders"><label>Customer ID <input type="number" name="customer_id" min="1" value="<%= customerId ?? '' %>"></label>
+<label>Status <select name="status"><option value="">Any</option><% for (const option of statuses) { %><option <%= option === status ? 'selected' : '' %>><%= option %></option><% } %></select></label><button>Search</button></form>
+<ul><% for (const order of orders) { %><li>Order #<%= order.id %> · <a href="/customers/<%= order.customer_id %>/orders">Customer <%= order.customer_id %></a> · <%= order.status %></li><% } %></ul>
+<% if (!orders.length) { %><p>No orders found.</p><% } %>
+<% for (const [label, target] of [['Previous', page > 1 ? page - 1 : null], ['Next', hasNext ? page + 1 : null]]) { %>
+<% if (target) { %><a href="?page=<%= target %>&amp;limit=<%= limit %><%= customerId ? '&customer_id=' + customerId : '' %><%= status ? '&status=' + status : '' %>"><%= label %></a><% } %>
+<% } %>

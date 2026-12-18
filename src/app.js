@@ -5,7 +5,9 @@ import { queries } from './db.js';
 import { catalog } from './catalog.js';
 import { found, HttpError, integer } from './input.js';
 
-export function createApp(db) {
+import { orders, statuses } from './orders.js';
+
+export function createApp(db, { clock = () => new Date() } = {}) {
   const app = express();
   app.set('views', fileURLToPath(new URL('../views/', import.meta.url)));
   app.set('view engine', 'ejs');
@@ -35,6 +37,28 @@ export function createApp(db) {
   get('/products/:id', async (req, res) => {
     const product = found(await repo.product(integer(req.params.id, 'id')), 'Product');
     show(req, res, 'product', product.name, { product });
+  });
+  const orderRepo = orders(db);
+  get('/customers/:id/orders', async (req, res) => {
+    const history = found(await orderRepo.history(integer(req.params.id, 'id')), 'Customer');
+    show(req, res, 'history', 'Order history', history);
+  });
+  get('/orders', async (req, res) => {
+    const customerId = req.query.customer_id ? integer(req.query.customer_id, 'customer_id') : null;
+    const status = req.query.status || null;
+    if (status !== null && !statuses.includes(status)) throw new HttpError(400, 'Invalid status');
+    const page = integer(req.query.page ?? 1, 'page');
+    const limit = integer(req.query.limit ?? 20, 'limit', 100);
+    const result = await orderRepo.search({ customerId, status, page, limit });
+    show(req, res, 'orders', 'Orders', { ...result, customerId, status, statuses });
+  });
+  get('/admin/dashboard', async (req, res) => {
+    const days = integer(req.query.days ?? 30, 'days', 366);
+    const today = new Date(clock());
+    today.setUTCHours(0, 0, 0, 0);
+    const start = new Date(today.getTime() - (days - 1) * 86400000);
+    const end = new Date(today.getTime() + 86400000);
+    show(req, res, 'dashboard', 'Dashboard', { days, start, end, ...await orderRepo.dashboard(start, end) });
   });
   app.use((_req, _res, next) => next(new HttpError(404, 'Page not found')));
   app.use((err, req, res, _next) => {
