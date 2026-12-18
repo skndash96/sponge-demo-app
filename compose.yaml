@@ -24,7 +24,6 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       PG_POOL_MAX: ${PG_POOL_MAX:-20}
       SEED_SCALE: ${SEED_SCALE:-small}
-      LEAK_MODULO: ${LEAK_MODULO:-0}
     ports: ['127.0.0.1:3000:3000']
 volumes:
   data:

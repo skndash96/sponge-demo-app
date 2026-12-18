@@ -1,27 +1,17 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { queries } from './db.js';
 import { catalog } from './catalog.js';
 import { found, HttpError, integer } from './input.js';
 
 import { orders, statuses } from './orders.js';
 import { checkoutInput, purchases } from './checkout.js';
 
-export function createApp(db, { clock = () => new Date(), modulo = Number(process.env.LEAK_MODULO || 0) } = {}) {
+export function createApp(db, { clock = () => new Date() } = {}) {
   const app = express();
   app.set('views', fileURLToPath(new URL('../views/', import.meta.url)));
   app.set('view engine', 'ejs');
   app.disable('x-powered-by');
-  app.use((req, res, next) => {
-    const context = { count: 0 };
-    const writeHead = res.writeHead;
-    res.writeHead = function (...args) {
-      this.setHeader('X-DB-Query-Count', context.count);
-      return writeHead.apply(this, args);
-    };
-    queries.run(context, next);
-  });
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   const repo = catalog(db);
@@ -61,7 +51,7 @@ export function createApp(db, { clock = () => new Date(), modulo = Number(proces
     const end = new Date(today.getTime() + 86400000);
     show(req, res, 'dashboard', 'Dashboard', { days, start, end, ...await orderRepo.dashboard(start, end) });
   });
-  const purchaseRepo = purchases(db, modulo);
+  const purchaseRepo = purchases(db);
   get('/checkout', (req, res) => show(req, res, 'checkout', 'Checkout', { productId: req.query.product_id === undefined ? null : integer(req.query.product_id, 'product_id') }));
   app.post(['/checkout', '/api/checkout'], async (req, res) => {
     const order = await purchaseRepo.checkout(checkoutInput(req.body));
@@ -80,11 +70,6 @@ export function createApp(db, { clock = () => new Date(), modulo = Number(proces
       throw new HttpError(503, 'Database unavailable');
     }
     res.json({ status: 'ok' });
-  });
-  app.get('/metrics', (_req, res) => {
-    const { totalCount, idleCount, waitingCount } = db.pool;
-    const { heapUsed, heapTotal, rss } = process.memoryUsage();
-    res.json({ pool: { total: totalCount, idle: idleCount, waiting: waitingCount }, memory: { heapUsed, heapTotal, rss } });
   });
   app.use((_req, _res, next) => next(new HttpError(404, 'Page not found')));
   app.use((err, req, res, _next) => {

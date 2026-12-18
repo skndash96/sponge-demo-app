@@ -1,6 +1,6 @@
 # Sponge Store
 
-A demo sponge storefront with Node.js 22, Express, EJS, and PostgreSQL 16. The local stack is intended for development, not public hosting; the demo has no user authentication or payment processing.
+A demo sponge storefront with Node.js 22, Express, EJS, and PostgreSQL 16. This is the production website intended for the usage in [Sponge Crew Repo](https://github.com/skndash96/sponge-crew) for the [Nightshift hackathon](https://www.wemakedevs.org/hackathons/nightshift).
 
 ## Run with Docker Compose
 
@@ -39,7 +39,7 @@ HTML and JSON routes share the same paths; prefix paths with `/api` for JSON (`/
 | `POST /checkout` | `customer_id` and an `items` array of `product_id` and `quantity` |
 | `GET /orders/:id/receipt` | Order ID |
 
-Prices are stored in cents. Dashboard revenue excludes cancelled orders. `/healthz` reports database readiness and `/metrics` returns process memory in bytes and pool counters. Responses include `X-DB-Query-Count`.
+Prices are stored in cents. Dashboard revenue excludes cancelled orders. `/healthz` reports database readiness.
 
 ## Tests and CI
 

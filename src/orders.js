@@ -7,7 +7,10 @@ export function orders(db) {
       const { rows } = await db.query('SELECT * FROM orders WHERE customer_id = $1 ORDER BY created_at DESC, id DESC', [id]);
       for (const order of rows) {
         order.items = (await db.query('SELECT * FROM order_items WHERE order_id = $1 ORDER BY id', [order.id])).rows;
-        for (const item of order.items) item.product_name = (await db.query('SELECT name FROM products WHERE id = $1', [item.product_id])).rows[0].name;
+        for (const item of order.items) {
+          const { rows: [product] } = await db.query('SELECT name FROM products WHERE id = $1', [item.product_id]);
+          item.product_name = product.name;
+        }
       }
       return { customer, orders: rows };
     },
