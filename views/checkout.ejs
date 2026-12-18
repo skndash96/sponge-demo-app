@@ -1,0 +1,5 @@
+<form action="/checkout" method="post">
+<label>Customer ID <input name="customer_id" type="number" min="1" required></label>
+<label>Product ID <input name="items[0][product_id]" type="number" min="1" value="<%= productId ?? '' %>" required></label>
+<label>Quantity <input name="items[0][quantity]" type="number" min="1" max="1000" value="1" required></label>
+<button>Place order</button></form>

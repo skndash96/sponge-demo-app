@@ -1,0 +1,4 @@
+<p>Order #<%= order.id %> · <%= order.customer_name %> · <%= order.status %></p>
+<table><thead><tr><th>Product</th><th>Quantity</th><th>Unit price</th></tr></thead><tbody>
+<% for (const item of items) { %><tr><td><%= item.product_name %></td><td><%= item.quantity %></td><td>$<%= (item.unit_price_cents / 100).toFixed(2) %></td></tr><% } %>
+</tbody></table><p>Total (cents): <%= total_cents %></p>
