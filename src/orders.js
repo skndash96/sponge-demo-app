@@ -27,8 +27,11 @@ export function orders(db) {
       const { rows } = await db.query(`WITH totals AS (
         SELECT o.id, o.status, COALESCE(SUM(i.quantity::bigint * i.unit_price_cents), 0) AS revenue
         FROM orders o LEFT JOIN order_items i ON i.order_id = o.id
-        WHERE date_trunc('day', o.created_at, 'UTC') >= $1
-          AND date_trunc('day', o.created_at, 'UTC') < $2 GROUP BY o.id
+        WHERE o.created_at >= (date_trunc('day', $1::timestamptz, 'UTC')
+            + CASE WHEN $1::timestamptz = date_trunc('day', $1::timestamptz, 'UTC') THEN interval '0' ELSE interval '1 day' END)
+          AND o.created_at < (date_trunc('day', $2::timestamptz, 'UTC')
+            + CASE WHEN $2::timestamptz = date_trunc('day', $2::timestamptz, 'UTC') THEN interval '0' ELSE interval '1 day' END)
+        GROUP BY o.id
       ) SELECT COUNT(*)::integer AS order_count,
         COUNT(*) FILTER (WHERE status = 'placed')::integer AS placed_count,
         COUNT(*) FILTER (WHERE status = 'shipped')::integer AS shipped_count,
