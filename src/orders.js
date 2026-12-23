@@ -5,13 +5,23 @@ export function orders(db) {
       const customer = (await db.query('SELECT * FROM customers WHERE id = $1', [id])).rows[0];
       if (!customer) return;
       const { rows } = await db.query('SELECT * FROM orders WHERE customer_id = $1 ORDER BY created_at DESC, id DESC', [id]);
-      for (const order of rows) {
-        order.items = (await db.query('SELECT * FROM order_items WHERE order_id = $1 ORDER BY id', [order.id])).rows;
-        for (const item of order.items) {
-          const { rows: [product] } = await db.query('SELECT name FROM products WHERE id = $1', [item.product_id]);
-          item.product_name = product.name;
+      if (!rows.length) return { customer, orders: [] };
+      const { rows: items } = await db.query(`SELECT i.*, p.name AS product_name
+        FROM order_items i
+        JOIN orders o ON o.id = i.order_id
+        JOIN products p ON p.id = i.product_id
+        WHERE o.customer_id = $1
+        ORDER BY i.order_id, i.id`, [id]);
+      const itemsByOrder = new Map();
+      for (const item of items) {
+        let list = itemsByOrder.get(item.order_id);
+        if (!list) {
+          list = [];
+          itemsByOrder.set(item.order_id, list);
         }
+        list.push(item);
       }
+      for (const order of rows) order.items = itemsByOrder.get(order.id) ?? [];
       return { customer, orders: rows };
     },
     async search({ customerId, status, page, limit }) {
