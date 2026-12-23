@@ -16,11 +16,15 @@ export function purchases(db) {
         const customer = await client.query('SELECT id FROM customers WHERE id = $1 FOR KEY SHARE', [customerId]);
         found(customer.rows[0], 'Customer');
         const { rows: [order] } = await client.query("INSERT INTO orders (customer_id, status) VALUES ($1, 'placed') RETURNING id", [customerId]);
-        for (const { productId, quantity } of items) {
-          const result = await client.query(`INSERT INTO order_items (order_id, product_id, quantity, unit_price_cents)
-            SELECT $1, id, $3, price_cents FROM products WHERE id = $2 RETURNING id`, [order.id, productId, quantity]);
-          found(result.rows[0], 'Product');
-        }
+        const productIds = items.map(item => item.productId);
+        const quantities = items.map(item => item.quantity);
+        const result = await client.query(`INSERT INTO order_items (order_id, product_id, quantity, unit_price_cents)
+          SELECT $1, p.id, line.quantity, p.price_cents
+          FROM unnest($2::int[], $3::int[]) WITH ORDINALITY AS line(product_id, quantity, ord)
+          JOIN products p ON p.id = line.product_id
+          ORDER BY line.ord
+          RETURNING id`, [order.id, productIds, quantities]);
+        if (result.rows.length !== items.length) throw new HttpError(404, 'Product not found');
         await client.query('COMMIT');
         return order;
       } catch (error) {
